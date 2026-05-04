@@ -1,0 +1,227 @@
+\doxysection{signal\+\_\+generator.\+c File Reference}
+\hypertarget{signal__generator_8c}{}\label{signal__generator_8c}\index{signal\_generator.c@{signal\_generator.c}}
+
+
+Tablas de onda, pre-\/cálculo flotante, metrónomo PWM y handler DAC IRQ.  
+
+
+{\ttfamily \+\#include "{}signal\+\_\+generator.\+h"{}}\newline
+{\ttfamily \+\#include "{}hardware/\+pwm.\+h"{}}\newline
+{\ttfamily \+\#include "{}hardware/\+gpio.\+h"{}}\newline
+{\ttfamily \+\#include $<$math.\+h$>$}\newline
+{\ttfamily \+\#include $<$stdint.\+h$>$}\newline
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\Hypertarget{signal__generator_8c_ae71449b1cc6e6250b91f539153a7a0d3}\label{signal__generator_8c_ae71449b1cc6e6250b91f539153a7a0d3} 
+\+\#define {\bfseries M\+\_\+\+PI}~3.\+14159265358979323846
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \doxymbox{\hyperlink{signal__generator_8c_a3c79235cf9b7022da6fa0175c0f7128d}{signal\+\_\+generator\+\_\+int}} (void)
+\begin{DoxyCompactList}\small\item\em Genera las tablas base de onda senoidal, cuadrada y triangular en RAM. \end{DoxyCompactList}\item 
+void \doxymbox{\hyperlink{signal__generator_8c_a88e57267582fba5b453f3c0a549e13b6}{signal\+\_\+precalculate}} (\doxymbox{\hyperlink{signal__generator_8h_ace4881961545fb59dbc8d12eb40ae3db}{wave\+\_\+type\+\_\+t}} wave, uint8\+\_\+t amplitude, uint8\+\_\+t dc\+\_\+level)
+\begin{DoxyCompactList}\small\item\em Pre-\/calcula onda\+\_\+lista\+\_\+para\+\_\+dac\+[]\+ con amplitud, DC y saturación. \end{DoxyCompactList}\item 
+void \doxymbox{\hyperlink{signal__generator_8c_a7e2689b7bf4c68226065852f7dd4c89d}{dac\+\_\+set\+\_\+frequency}} (uint32\+\_\+t freq\+\_\+hz)
+\begin{DoxyCompactList}\small\item\em Configura el PWM metrónomo para la frecuencia de salida deseada. \end{DoxyCompactList}\item 
+void \+\_\+\+\_\+not\+\_\+in\+\_\+flash\+\_\+func \doxymbox{\hyperlink{signal__generator_8c_a2d35282091a37d96b895e766e5f40bd2}{dac\+\_\+pwm\+\_\+irq\+\_\+handler}} (void)
+\begin{DoxyCompactList}\small\item\em Handler de interrupción PWM – cadencia del DAC (Core 1, SRAM). \end{DoxyCompactList}\end{DoxyCompactItemize}
+\doxysubsubsection*{Variables}
+\begin{DoxyCompactItemize}
+\item 
+\Hypertarget{signal__generator_8c_a58570f726bed04341d84c7695eb07294}\label{signal__generator_8c_a58570f726bed04341d84c7695eb07294} 
+int8\+\_\+t {\bfseries sine\+\_\+wave} \+[\doxymbox{\hyperlink{signal__generator_8h_a4f52e2250f2312f2065d5e73b53c63be}{WAVE\+\_\+\+SAMPLES}}]\+
+\item 
+\Hypertarget{signal__generator_8c_a146f66760db0d8b08a37f52d743539c9}\label{signal__generator_8c_a146f66760db0d8b08a37f52d743539c9} 
+int8\+\_\+t {\bfseries square\+\_\+wave} \+[\doxymbox{\hyperlink{signal__generator_8h_a4f52e2250f2312f2065d5e73b53c63be}{WAVE\+\_\+\+SAMPLES}}]\+
+\item 
+\Hypertarget{signal__generator_8c_a479ccfb85c6a3adbacddf8b05f5a59ad}\label{signal__generator_8c_a479ccfb85c6a3adbacddf8b05f5a59ad} 
+int8\+\_\+t {\bfseries triangle\+\_\+wave} \+[\doxymbox{\hyperlink{signal__generator_8h_a4f52e2250f2312f2065d5e73b53c63be}{WAVE\+\_\+\+SAMPLES}}]\+
+\item 
+volatile uint32\+\_\+t \doxymbox{\hyperlink{signal__generator_8c_acf8e05d3f9a5e8dd97de0cb002042c50}{onda\+\_\+lista\+\_\+para\+\_\+dac}} \+[\doxymbox{\hyperlink{signal__generator_8h_a4f52e2250f2312f2065d5e73b53c63be}{WAVE\+\_\+\+SAMPLES}}]\+
+\begin{DoxyCompactList}\small\item\em Buffer pre-\/calculado de 256 × 32 bits. \end{DoxyCompactList}\item 
+volatile bool \doxymbox{\hyperlink{signal__generator_8c_a07066f1b3c6d1cca2a03724ccfbe1b3a}{wave\+\_\+precalc\+\_\+done}} = false
+\begin{DoxyCompactList}\small\item\em Bandera de sincronización productor (Core 0) /\+ consumidor (Core 1). \end{DoxyCompactList}\item 
+volatile uint32\+\_\+t \doxymbox{\hyperlink{signal__generator_8c_ab09bb99fdadc65c31260793bb772404a}{dac\+\_\+sample\+\_\+idx}} = 0U
+\begin{DoxyCompactList}\small\item\em Índice de la muestra actual dentro de onda\+\_\+lista\+\_\+para\+\_\+dac\+[]\+. \end{DoxyCompactList}\end{DoxyCompactItemize}
+
+
+\doxysubsection{Detailed Description}
+Tablas de onda, pre-\/cálculo flotante, metrónomo PWM y handler DAC IRQ. 
+
+LAB5 – Full-\/\+IRQ Architecture:\+
+
+┌─────────────────────────────────────────────────────────────────────┐ │ Qué hace este módulo │ │ │ │ \doxylink{signal__generator_8c_a3c79235cf9b7022da6fa0175c0f7128d}{signal\+\_\+generator\+\_\+int()} → tablas base en RAM, una sola vez │ │ \doxylink{signal__generator_8c_a88e57267582fba5b453f3c0a549e13b6}{signal\+\_\+precalculate()} → aplica amp/\+\+DC con float, satura, guarda │ │ 256 valores listos para gpio\+\_\+put\+\_\+masked │ │ \doxylink{signal__generator_8c_a7e2689b7bf4c68226065852f7dd4c89d}{dac\+\_\+set\+\_\+frequency()} → calcula WRAP + DIV Q8.\+4, reconfigura │ │ el slice PWM como metrónomo de muestreo │ │ \doxylink{signal__generator_8c_a2d35282091a37d96b895e766e5f40bd2}{dac\+\_\+pwm\+\_\+irq\+\_\+handler()} → NUEVO:\+ handler exclusivo de Core 1, │ │ \+[\+\_\+\+\_\+not\+\_\+in\+\_\+flash\+\_\+func]\+ ejecutado desde SRAM. Escribe una │ │ muestra al DAC por cada wrap del PWM. │ └─────────────────────────────────────────────────────────────────────┘
+
+¿\+Por qué dac\+\_\+pwm\+\_\+irq\+\_\+handler está en este archivo? ───────────────────────────────────────────────────── El handler accede directamente a onda\+\_\+lista\+\_\+para\+\_\+dac\+[]\+, wave\+\_\+precalc\+\_\+done y dac\+\_\+sample\+\_\+idx, todos definidos en este translation unit. Mantenerlo aquí evita dependencias circulares y permite que el compilador verifique los tipos en tiempo de compilación sin necesidad de casts ni accesos a variables externas.
+
+¿\+Por qué irq\+\_\+set\+\_\+exclusive\+\_\+handler mejora el determinismo? ────────────────────────────────────────────────────────── irq\+\_\+set\+\_\+handler (compartido):\+ La rutina de despacho del SDK recorre una tabla de callbacks habilitados. Overhead adicional:\+ 5-\/10 instrucciones.
+
+irq\+\_\+set\+\_\+exclusive\+\_\+handler:\+ El vector de interrupción del NVIC de Core 1 apunta DIRECTAMENTE a dac\+\_\+pwm\+\_\+irq\+\_\+handler. No hay tabla de despacho, no hay overhead de búsqueda. El NVIC hace el push de contexto (8 words) y salta a la función en \texorpdfstring{$\sim$}{\string~}10-\/14 ciclos desde el evento de wrap.
+
+Comparativa de latencia total (desde wrap PWM hasta escritura GPIO):\+ ┌────────────────────────┬───────────────┬───────────────────────────┐ │ Arquitectura │ Latencia mín │ Latencia máx /\+ Jitter P-\/P │ ├────────────────────────┼───────────────┼───────────────────────────┤ │ LAB4 – Polling │ \texorpdfstring{$\sim$}{\string~}8 ns │ \texorpdfstring{$\sim$}{\string~}16 ns /\+ ±8 ns │ │ LAB5 – IRQ Exclusivo │ \texorpdfstring{$\sim$}{\string~}80 ns │ \texorpdfstring{$\sim$}{\string~}112 ns /\+ ±16 ns │ └────────────────────────┴───────────────┴───────────────────────────┘ Ambos \texorpdfstring{$<$}{<}\texorpdfstring{$<$}{<} período de muestreo mínimo (\texorpdfstring{$\sim$}{\string~}39 µs @ 100 k\+Hz × 256 muestras). La IRQ añade \texorpdfstring{$\sim$}{\string~}100 ns de latencia pero libera Core 1 del busy-\/wait (100\% CPU en LAB4) reduciéndolo a \texorpdfstring{$\sim$}{\string~}1-\/2\% con \+\_\+\+\_\+wfi() entre interrupciones.
+
+\begin{DoxyAuthor}{Author}
+Firmware Engineering Lab 
+\end{DoxyAuthor}
+\begin{DoxyVersion}{Version}
+4.\+0.\+0 -\/ LAB5 Full-\/\+IRQ 
+\end{DoxyVersion}
+\begin{DoxyDate}{Date}
+2025 
+\end{DoxyDate}
+
+
+\label{doc-func-members}
+\Hypertarget{signal__generator_8c_doc-func-members}
+\doxysubsection{Function Documentation}
+\Hypertarget{signal__generator_8c_a2d35282091a37d96b895e766e5f40bd2}\index{signal\_generator.c@{signal\_generator.c}!dac\_pwm\_irq\_handler@{dac\_pwm\_irq\_handler}}
+\index{dac\_pwm\_irq\_handler@{dac\_pwm\_irq\_handler}!signal\_generator.c@{signal\_generator.c}}
+\doxysubsubsection{\texorpdfstring{dac\_pwm\_irq\_handler()}{dac\_pwm\_irq\_handler()}}
+{\footnotesize\ttfamily \label{signal__generator_8c_a2d35282091a37d96b895e766e5f40bd2} 
+void \+\_\+\+\_\+not\+\_\+in\+\_\+flash\+\_\+func dac\+\_\+pwm\+\_\+irq\+\_\+handler (\begin{DoxyParamCaption}\item[{void}]{}{}\end{DoxyParamCaption})}
+
+
+
+Handler de interrupción PWM – cadencia del DAC (Core 1, SRAM). 
+
+Se registra con irq\+\_\+set\+\_\+exclusive\+\_\+handler(\+PWM\+\_\+\+IRQ\+\_\+\+WRAP, ...) en Core 1. \+\_\+\+\_\+not\+\_\+in\+\_\+flash\+\_\+func ubica esta función en la sección .time\+\_\+critical (SRAM), garantizando latencia de entrada constante sin acceso a XIP.
+
+Secuencia por cada interrupción de wrap PWM:\+
+\begin{DoxyEnumerate}
+\item Limpiar el flag de interrupción (write-\/1-\/to-\/clear en pwm\+\_\+hw-\/\texorpdfstring{$>$}{>}intr).
+\item Verificar wave\+\_\+precalc\+\_\+done:\+
+\begin{DoxyItemize}
+\item FALSE → resetear dac\+\_\+sample\+\_\+idx = 0 y retornar (no escribe DAC).
+\item TRUE → continuar.
+\end{DoxyItemize}
+\item gpio\+\_\+put\+\_\+masked(\+DAC\+\_\+\+GPIO\+\_\+\+MASK, onda\+\_\+lista\+\_\+para\+\_\+dac\+[dac\+\_\+sample\+\_\+idx]\+).
+\item dac\+\_\+sample\+\_\+idx = (dac\+\_\+sample\+\_\+idx + 1) \& 0x\+FF.
+\end{DoxyEnumerate}
+
+\begin{DoxyNote}{Note}
+Esta función es llamada por hardware vía vector de interrupción. No debe ser llamada directamente desde código de usuario. El atributo \+\_\+\+\_\+not\+\_\+in\+\_\+flash\+\_\+func garantiza residencia en SRAM. 
+\end{DoxyNote}
+\Hypertarget{signal__generator_8c_a7e2689b7bf4c68226065852f7dd4c89d}\index{signal\_generator.c@{signal\_generator.c}!dac\_set\_frequency@{dac\_set\_frequency}}
+\index{dac\_set\_frequency@{dac\_set\_frequency}!signal\_generator.c@{signal\_generator.c}}
+\doxysubsubsection{\texorpdfstring{dac\_set\_frequency()}{dac\_set\_frequency()}}
+{\footnotesize\ttfamily \label{signal__generator_8c_a7e2689b7bf4c68226065852f7dd4c89d} 
+void dac\+\_\+set\+\_\+frequency (\begin{DoxyParamCaption}\item[{uint32\+\_\+t}]{freq\+\_\+hz}{}\end{DoxyParamCaption})}
+
+
+
+Configura el PWM metrónomo para la frecuencia de salida deseada. 
+
+Calcula dinámicamente WRAP (16 bits) y divisor fraccional Q8.\+4. La función deshabilita el PWM durante la reconfiguración y limpia el flag de interrupción pendiente para que Core 1 no reciba un tick falso.
+
+Algoritmo de selección WRAP /\+ DIV\+\_\+\+INT /\+ DIV\+\_\+\+FRAC:\+ f\+\_\+sample = freq\+\_\+hz × WAVE\+\_\+\+SAMPLES T = f\+\_\+sys /\+ f\+\_\+sample \+[clocks por muestra]\+
+\begin{DoxyEnumerate}
+\item div\+\_\+int = ⌊T /\+ 65536⌋ + 1
+\item wrap+1 = ⌊T /\+ div\+\_\+int⌋
+\item div\+\_\+exact = T /\+ (wrap+1)
+\item div\+\_\+frac = round((div\+\_\+exact − div\+\_\+int) × 16)
+\end{DoxyEnumerate}
+
+
+\begin{DoxyParams}[1]{Parameters}
+\doxymbox{\texttt{in}}  & {\em freq\+\_\+hz} & Frecuencia de la onda de salida en Hz \+[1..100000]\+.\\
+\hline
+\end{DoxyParams}
+\begin{DoxyPrecond}{Precondition}
+El slice DAC\+\_\+\+PWM\+\_\+\+SLICE debe haber sido inicializado con pwm\+\_\+init() antes de la primera llamada. 
+
+El IRQ handler de Core 1 debe estar registrado y habilitado antes de llamar a esta función por primera vez (usar FIFO para sincronizar). 
+\end{DoxyPrecond}
+\begin{DoxyNote}{Note}
+Ejecutar SOLO desde Core 0. No llamar desde Core 1. 
+\end{DoxyNote}
+\Hypertarget{signal__generator_8c_a3c79235cf9b7022da6fa0175c0f7128d}\index{signal\_generator.c@{signal\_generator.c}!signal\_generator\_int@{signal\_generator\_int}}
+\index{signal\_generator\_int@{signal\_generator\_int}!signal\_generator.c@{signal\_generator.c}}
+\doxysubsubsection{\texorpdfstring{signal\_generator\_int()}{signal\_generator\_int()}}
+{\footnotesize\ttfamily \label{signal__generator_8c_a3c79235cf9b7022da6fa0175c0f7128d} 
+void signal\+\_\+generator\+\_\+int (\begin{DoxyParamCaption}\item[{void}]{}{}\end{DoxyParamCaption})}
+
+
+
+Genera las tablas base de onda senoidal, cuadrada y triangular en RAM. 
+
+\begin{DoxyNote}{Note}
+Usa punto flotante (libm). Llamar UNA SOLA VEZ durante la inicialización en Core 0, antes de lanzar Core 1. 
+\end{DoxyNote}
+\Hypertarget{signal__generator_8c_a88e57267582fba5b453f3c0a549e13b6}\index{signal\_generator.c@{signal\_generator.c}!signal\_precalculate@{signal\_precalculate}}
+\index{signal\_precalculate@{signal\_precalculate}!signal\_generator.c@{signal\_generator.c}}
+\doxysubsubsection{\texorpdfstring{signal\_precalculate()}{signal\_precalculate()}}
+{\footnotesize\ttfamily \label{signal__generator_8c_a88e57267582fba5b453f3c0a549e13b6} 
+void signal\+\_\+precalculate (\begin{DoxyParamCaption}\item[{\doxymbox{\hyperlink{signal__generator_8h_ace4881961545fb59dbc8d12eb40ae3db}{wave\+\_\+type\+\_\+t}}}]{wave}{, }\item[{uint8\+\_\+t}]{amplitude}{, }\item[{uint8\+\_\+t}]{dc\+\_\+level}{}\end{DoxyParamCaption})}
+
+
+
+Pre-\/calcula onda\+\_\+lista\+\_\+para\+\_\+dac\+[]\+ con amplitud, DC y saturación. 
+
+Operaciones realizadas por muestra (×256, solo al cambiar parámetros):\+
+\begin{DoxyEnumerate}
+\item Selecciona la muestra base de la tabla correspondiente.
+\item Aplica amplitud con aritmética de punto flotante:\+ output\+\_\+f = dc\+\_\+level + sample × (amplitude /\+ 100.\+0f)
+\item Satura estrictamente al rango \+[0.\+0, 255.\+0]\+.
+\item Almacena como uint32\+\_\+t (bits 7-\/0 = valor DAC, bits 31-\/8 = 0).
+\end{DoxyEnumerate}
+
+La función gestiona internamente wave\+\_\+precalc\+\_\+done (false → ... → true) para que Core 1 nunca lea un buffer parcialmente actualizado.
+
+
+\begin{DoxyParams}[1]{Parameters}
+\doxymbox{\texttt{in}}  & {\em wave} & Tipo de onda a generar. \\
+\hline
+\doxymbox{\texttt{in}}  & {\em amplitude} & Amplitud \+[0..100]\+ \%. \\
+\hline
+\doxymbox{\texttt{in}}  & {\em dc\+\_\+level} & Nivel DC \+[0..255]\+ (128 = punto medio del DAC).\\
+\hline
+\end{DoxyParams}
+\begin{DoxyNote}{Note}
+Ejecutar SOLO desde Core 0. No llamar desde Core 1. 
+\end{DoxyNote}
+
+
+\label{doc-var-members}
+\Hypertarget{signal__generator_8c_doc-var-members}
+\doxysubsection{Variable Documentation}
+\Hypertarget{signal__generator_8c_ab09bb99fdadc65c31260793bb772404a}\index{signal\_generator.c@{signal\_generator.c}!dac\_sample\_idx@{dac\_sample\_idx}}
+\index{dac\_sample\_idx@{dac\_sample\_idx}!signal\_generator.c@{signal\_generator.c}}
+\doxysubsubsection{\texorpdfstring{dac\_sample\_idx}{dac\_sample\_idx}}
+{\footnotesize\ttfamily \label{signal__generator_8c_ab09bb99fdadc65c31260793bb772404a} 
+volatile uint32\+\_\+t dac\+\_\+sample\+\_\+idx = 0U}
+
+
+
+Índice de la muestra actual dentro de onda\+\_\+lista\+\_\+para\+\_\+dac\+[]\+. 
+
+Índice de muestra actual. Solo escrito por dac\+\_\+pwm\+\_\+irq\+\_\+handler (Core 1) o mientras wave\+\_\+precalc\+\_\+done == false (ventana segura de reseteo). \Hypertarget{signal__generator_8c_acf8e05d3f9a5e8dd97de0cb002042c50}\index{signal\_generator.c@{signal\_generator.c}!onda\_lista\_para\_dac@{onda\_lista\_para\_dac}}
+\index{onda\_lista\_para\_dac@{onda\_lista\_para\_dac}!signal\_generator.c@{signal\_generator.c}}
+\doxysubsubsection{\texorpdfstring{onda\_lista\_para\_dac}{onda\_lista\_para\_dac}}
+{\footnotesize\ttfamily \label{signal__generator_8c_acf8e05d3f9a5e8dd97de0cb002042c50} 
+volatile uint32\+\_\+t onda\+\_\+lista\+\_\+para\+\_\+dac\+[\doxymbox{\hyperlink{signal__generator_8h_a4f52e2250f2312f2065d5e73b53c63be}{WAVE\+\_\+\+SAMPLES}}]\+}
+
+
+
+Buffer pre-\/calculado de 256 × 32 bits. 
+
+Buffer pre-\/calculado. Cada entrada = valor DAC final \+[0..255]\+ en bits 0-\/7. Inicializado a false:\+ Core 1 debe esperar el primer \doxylink{signal__generator_8c_a88e57267582fba5b453f3c0a549e13b6}{signal\+\_\+precalculate()}. \Hypertarget{signal__generator_8c_a07066f1b3c6d1cca2a03724ccfbe1b3a}\index{signal\_generator.c@{signal\_generator.c}!wave\_precalc\_done@{wave\_precalc\_done}}
+\index{wave\_precalc\_done@{wave\_precalc\_done}!signal\_generator.c@{signal\_generator.c}}
+\doxysubsubsection{\texorpdfstring{wave\_precalc\_done}{wave\_precalc\_done}}
+{\footnotesize\ttfamily \label{signal__generator_8c_a07066f1b3c6d1cca2a03724ccfbe1b3a} 
+volatile bool wave\+\_\+precalc\+\_\+done = false}
+
+
+
+Bandera de sincronización productor (Core 0) /\+ consumidor (Core 1). 
+
+
+\begin{DoxyItemize}
+\item FALSE:\+ buffer en construcción o no válido → dac\+\_\+pwm\+\_\+irq\+\_\+handler retorna sin escribir al DAC y resetea dac\+\_\+sample\+\_\+idx a 0 para rearranque limpio.
+\item TRUE :\+ buffer completo y válido → handler escribe onda\+\_\+lista\+\_\+para\+\_\+dac\+[idx]\+.
+\end{DoxyItemize}
+
+\begin{DoxyNote}{Note}
+volatile garantiza que el compilador ARM no cache el valor en registro entre accesos, forzando re-\/lectura desde memoria en cada verificación. En Cortex-\/\+M0+ (sin reordenamiento de stores), este patrón false-\/→-\/escribe-\/→-\/true es suficiente para la visibilidad entre cores sobre el bus AHB compartido. 
+\end{DoxyNote}

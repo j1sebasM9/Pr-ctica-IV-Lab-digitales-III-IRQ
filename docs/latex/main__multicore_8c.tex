@@ -1,0 +1,133 @@
+\doxysection{main\+\_\+multicore.\+c File Reference}
+\hypertarget{main__multicore_8c}{}\label{main__multicore_8c}\index{main\_multicore.c@{main\_multicore.c}}
+
+
+LAB5 – Generador de Señales:\+ Arquitectura Full-\/\+IRQ.  
+
+
+{\ttfamily \+\#include $<$stdio.\+h$>$}\newline
+{\ttfamily \+\#include $<$stdbool.\+h$>$}\newline
+{\ttfamily \+\#include "{}pico/\+stdlib.\+h"{}}\newline
+{\ttfamily \+\#include "{}pico/\+multicore.\+h"{}}\newline
+{\ttfamily \+\#include "{}hardware/\+gpio.\+h"{}}\newline
+{\ttfamily \+\#include "{}hardware/\+pwm.\+h"{}}\newline
+{\ttfamily \+\#include "{}hardware/\+irq.\+h"{}}\newline
+{\ttfamily \+\#include "{}hardware/\+timer.\+h"{}}\newline
+{\ttfamily \+\#include "{}pico/\+time.\+h"{}}\newline
+{\ttfamily \+\#include "{}signal\+\_\+generator.\+h"{}}\newline
+{\ttfamily \+\#include "{}LCD\+\_\+16x2\+\_\+\+H.\+h"{}}\newline
+{\ttfamily \+\#include "{}keypad.\+h"{}}\newline
+{\ttfamily \+\#include "{}menu.\+h"{}}\newline
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\Hypertarget{main__multicore_8c_ae5c0a0a5750f3aaea06083e3a4a31f5d}\label{main__multicore_8c_ae5c0a0a5750f3aaea06083e3a4a31f5d} 
+\+\#define {\bfseries LCD\+\_\+\+RS\+\_\+\+PIN}~10U
+\item 
+\Hypertarget{main__multicore_8c_ae644d776392a8d47899d9910c2b8feb6}\label{main__multicore_8c_ae644d776392a8d47899d9910c2b8feb6} 
+\+\#define {\bfseries LCD\+\_\+\+E\+\_\+\+PIN}~11U
+\item 
+\Hypertarget{main__multicore_8c_a6cb81de4b2c0140bc2cdf11e5599e175}\label{main__multicore_8c_a6cb81de4b2c0140bc2cdf11e5599e175} 
+\+\#define {\bfseries LCD\+\_\+\+D4\+\_\+\+PIN}~12U
+\item 
+\Hypertarget{main__multicore_8c_aed52f789b27bc2fa3997f83897f146c6}\label{main__multicore_8c_aed52f789b27bc2fa3997f83897f146c6} 
+\+\#define {\bfseries LCD\+\_\+\+D5\+\_\+\+PIN}~13U
+\item 
+\Hypertarget{main__multicore_8c_a013e54ca2c87e9e1d7fee0356a9358ba}\label{main__multicore_8c_a013e54ca2c87e9e1d7fee0356a9358ba} 
+\+\#define {\bfseries LCD\+\_\+\+D6\+\_\+\+PIN}~14U
+\item 
+\Hypertarget{main__multicore_8c_a4411df2e2d1ef347ec436033765ced07}\label{main__multicore_8c_a4411df2e2d1ef347ec436033765ced07} 
+\+\#define {\bfseries LCD\+\_\+\+D7\+\_\+\+PIN}~15U
+\item 
+\+\#define \doxymbox{\hyperlink{main__multicore_8c_adb5d104fd3cf02ba2b02082ed1c0ff43}{KP\+\_\+\+ALARM\+\_\+\+NUM}}~0U
+\begin{DoxyCompactList}\small\item\em Número de alarma hardware usada para el escaneo del teclado. \end{DoxyCompactList}\item 
+\+\#define \doxymbox{\hyperlink{main__multicore_8c_a1e17e4c06f198a6714e9005ee93689ee}{KP\+\_\+\+SCAN\+\_\+\+PERIOD\+\_\+\+US}}~500U
+\begin{DoxyCompactList}\small\item\em Período de escaneo del teclado en microsegundos. \end{DoxyCompactList}\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+\Hypertarget{main__multicore_8c_a840291bc02cba5474a4cb46a9b9566fe}\label{main__multicore_8c_a840291bc02cba5474a4cb46a9b9566fe} 
+int {\bfseries main} (void)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Detailed Description}
+LAB5 – Generador de Señales:\+ Arquitectura Full-\/\+IRQ. 
+
+Arquitectura Full-\/\+IRQ:\+ Core 0 gestiona la UI y el pre-\/cálculo de la onda, Core 1 se dedica exclusivamente a escribir al DAC en tiempo real, disparado por la IRQ del wrap del PWM. El pre-\/cálculo se dispara SOLO cuando el usuario cambia un parámetro, y el handler de Core 1 protege la integridad del buffer de onda usando wave\+\_\+precalc\+\_\+done. El resultado es un generador de señales con una interfaz de usuario responsiva y un DAC actualizado con latencia constante y mínima jitter, incluso a frecuencias altas.
+
+┌──────────────────────────────────────────────────────────────────────┐ │ CORE 0 – UI + Gestor de Parámetros (IRQ-\/driven) │ │ │ │ ① kp\+\_\+alarm\+\_\+callback() ← Hardware Alarm 0 (cada 500 µs) │ │ \doxylink{keypad_8c_af67496ec5e33b0dc604e592b57fb7637}{kp\+\_\+scan()} FSM asíncrona del teclado │ │ \doxylink{menu_8c_a2f26c768de3368b0b64f446e10195d8e}{menu\+\_\+process\+\_\+key()} Actualiza estado del menú │ │ g\+\_\+params\+\_\+changed Flag:\+ trigger pre-\/cálculo diferido │ │ g\+\_\+lcd\+\_\+update\+\_\+needed Flag:\+ trigger actualización LCD diferida │ │ │ │ ② while(1)\{ \+\_\+\+\_\+wfi(); \} ← Core 0 duerme esperando IRQs │ │ \doxylink{signal__generator_8c_a88e57267582fba5b453f3c0a549e13b6}{signal\+\_\+precalculate()} (solo cuando g\+\_\+params\+\_\+changed == true) │ │ \doxylink{signal__generator_8c_a7e2689b7bf4c68226065852f7dd4c89d}{dac\+\_\+set\+\_\+frequency()} (solo cuando g\+\_\+params\+\_\+changed == true) │ │ \doxylink{menu_8c_a1eaddec48a63c9dca6ac8529c6b0bd5a}{menu\+\_\+update\+\_\+display()} (solo cuando g\+\_\+lcd\+\_\+update\+\_\+needed == true)│ └──────────────────────────────┬───────────────────────────────────────┘ │ wave\+\_\+precalc\+\_\+done (volatile bool) │ onda\+\_\+lista\+\_\+para\+\_\+dac\+[]\+ (volatile u32\+[256]\+) │ PWM WRAP event (hardware) ▼ ┌──────────────────────────────────────────────────────────────────────┐ │ CORE 1 – DAC Tiempo-\/\+Real (IRQ exclusivo, SRAM) │ │ │ │ irq\+\_\+set\+\_\+exclusive\+\_\+handler(\+PWM\+\_\+\+IRQ\+\_\+\+WRAP, dac\+\_\+pwm\+\_\+irq\+\_\+handler) │ │ irq\+\_\+set\+\_\+priority(\+PWM\+\_\+\+IRQ\+\_\+\+WRAP, 0x\+C0) │ │ irq\+\_\+set\+\_\+enabled(\+PWM\+\_\+\+IRQ\+\_\+\+WRAP, true) │ │ pwm\+\_\+set\+\_\+irq\+\_\+enabled(\+DAC\+\_\+\+PWM\+\_\+\+SLICE, true) │ │ │ │ \doxylink{signal__generator_8c_a2d35282091a37d96b895e766e5f40bd2}{dac\+\_\+pwm\+\_\+irq\+\_\+handler()} \+[\+\_\+\+\_\+not\+\_\+in\+\_\+flash\+\_\+func, SRAM]\+:\+ │ │ pwm\+\_\+hw-\/\texorpdfstring{$>$}{>}intr = BIT; ← clear flag │ │ if (!wave\+\_\+precalc\+\_\+done) return; ← buffer protegido │ │ gpio\+\_\+put\+\_\+masked(\+MASK, buf\+[idx]\+); ← escritura GPIO, 1 ciclo SIO │ │ idx = (idx + 1) \& 0x\+FF; ← avance sin módulo │ │ │ │ while(1)\{ \+\_\+\+\_\+wfi(); \} ← Core 1 duerme; hardware lo despierta │ └──────────────────────────────────────────────────────────────────────┘
+
+\begin{DoxyParagraph}{¿\+Por qué irq\+\_\+set\+\_\+exclusive\+\_\+handler mejora el determinismo?}
+
+\end{DoxyParagraph}
+a) irq\+\_\+set\+\_\+handler (compartido):\+ El SDK registra el callback en una tabla de handlers compartida. Al dispararse la IRQ, la rutina de despacho recorre la tabla buscando handlers habilitados. Overhead:\+ 5-\/10 instrucciones adicionales. Si otros periféricos comparten PWM\+\_\+\+IRQ\+\_\+\+WRAP, la cadena se alarga.
+
+b) irq\+\_\+set\+\_\+exclusive\+\_\+handler:\+ El vector de interrupción del NVIC de Core 1 apunta DIRECTAMENTE a dac\+\_\+pwm\+\_\+irq\+\_\+handler. No hay tabla de despacho ni búsqueda. Garantía en tiempo de compilación:\+ no puede haber otro handler registrado (el SDK hace un assert() en caso de conflicto). Overhead adicional = 0 instrucciones.
+
+c) \+\_\+\+\_\+not\+\_\+in\+\_\+flash\+\_\+func:\+ El handler reside en SRAM (.time\+\_\+critical). Ningún acceso a XIP. Elimina la variabilidad de ±14-\/20 ciclos (±112-\/160 ns) por cache-\/miss de Flash. Resultado:\+ latencia de handler constante y predecible.
+
+d) \+\_\+\+\_\+wfi() en Core 1:\+ Entre interrupciones, Core 1 ejecuta WFI (Wait For Interrupt). El core queda en estado de bajo consumo; el NVIC lo despierta en \texorpdfstring{$\sim$}{\string~}2-\/3 ciclos cuando llega el wrap del PWM. Reducción de consumo ≈ 80 \%.
+
+\begin{DoxyParagraph}{Asignación de pines (sin cambios respecto a LAB4)}
+
+\begin{DoxyCode}{0}
+\DoxyCodeLine{DAC\ R-\/2R\ 8\ bits\ \ \ \ \ \ \ \ \ \ :\ GPIO\ 0-\/7}
+\DoxyCodeLine{LCD\ 16x2\ (modo\ 4\ bits)\ \ \ :\ RS=GPIO10,\ E=GPIO11,\ D4=GPIO12..D7=GPIO15}
+\DoxyCodeLine{Keypad\ 4×4\ –\ Filas\ (out)\ :\ GPIO\ 16,\ 17,\ 18,\ 19}
+\DoxyCodeLine{Keypad\ 4×4\ –\ Cols\ \ (in)\ \ :\ GPIO\ 20,\ 21,\ 22,\ 26}
+\DoxyCodeLine{PWM\ metrónomo\ DAC\ \ \ \ \ \ \ \ :\ Slice\ 4\ (GPIO\ 8-\/9\ no\ conectados)}
+\DoxyCodeLine{Hardware\ Alarm\ \ \ \ \ \ \ \ \ \ \ :\ Alarm\ 0\ (keypad\ scan,\ 500\ µs)}
+
+\end{DoxyCode}
+
+\end{DoxyParagraph}
+\begin{DoxyParagraph}{CMake\+Lists.txt mínimo}
+
+\begin{DoxyCode}{0}
+\DoxyCodeLine{target\_link\_libraries(signal\_fullirq}
+\DoxyCodeLine{\ \ \ \ pico\_stdlib\ pico\_multicore\ hardware\_pwm\ hardware\_irq\ m)}
+
+\end{DoxyCode}
+
+\end{DoxyParagraph}
+\begin{DoxyAuthor}{Author}
+Firmware Engineering Lab 
+\end{DoxyAuthor}
+\begin{DoxyVersion}{Version}
+4.\+0.\+0 -\/ LAB5 Full-\/\+IRQ 
+\end{DoxyVersion}
+\begin{DoxyDate}{Date}
+2025 
+\end{DoxyDate}
+
+
+\label{doc-define-members}
+\Hypertarget{main__multicore_8c_doc-define-members}
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{main__multicore_8c_adb5d104fd3cf02ba2b02082ed1c0ff43}\index{main\_multicore.c@{main\_multicore.c}!KP\_ALARM\_NUM@{KP\_ALARM\_NUM}}
+\index{KP\_ALARM\_NUM@{KP\_ALARM\_NUM}!main\_multicore.c@{main\_multicore.c}}
+\doxysubsubsection{\texorpdfstring{KP\_ALARM\_NUM}{KP\_ALARM\_NUM}}
+{\footnotesize\ttfamily \label{main__multicore_8c_adb5d104fd3cf02ba2b02082ed1c0ff43} 
+\+\#define KP\+\_\+\+ALARM\+\_\+\+NUM~0U}
+
+
+
+Número de alarma hardware usada para el escaneo del teclado. 
+
+\begin{DoxyNote}{Note}
+Alarma 0 disponible 
+\end{DoxyNote}
+\Hypertarget{main__multicore_8c_a1e17e4c06f198a6714e9005ee93689ee}\index{main\_multicore.c@{main\_multicore.c}!KP\_SCAN\_PERIOD\_US@{KP\_SCAN\_PERIOD\_US}}
+\index{KP\_SCAN\_PERIOD\_US@{KP\_SCAN\_PERIOD\_US}!main\_multicore.c@{main\_multicore.c}}
+\doxysubsubsection{\texorpdfstring{KP\_SCAN\_PERIOD\_US}{KP\_SCAN\_PERIOD\_US}}
+{\footnotesize\ttfamily \label{main__multicore_8c_a1e17e4c06f198a6714e9005ee93689ee} 
+\+\#define KP\+\_\+\+SCAN\+\_\+\+PERIOD\+\_\+\+US~500U}
+
+
+
+Período de escaneo del teclado en microsegundos. 
+
+500 µs = 2 k\+Hz de tasa de llamada a \doxylink{keypad_8c_af67496ec5e33b0dc604e592b57fb7637}{kp\+\_\+scan()}. Un ciclo completo de la FSM del teclado (4 filas × 3 fases) toma múltiples llamadas; 500 µs por llamada es suficiente para completar el ciclo completo en \texorpdfstring{$<$}{<}\texorpdfstring{$<$}{<} 50 ms (ventana de debounce).
+
+Overhead de la callback en la alarma:\+ \texorpdfstring{$<$}{<} 5 µs en caso normal, \texorpdfstring{$<$}{<} 50 µs cuando hay cambio de parámetros (signal\+\_\+precalculate llama a float×256, pero solo en eventos de usuario, \texorpdfstring{$\sim$}{\string~}1 vez por segundo). 
